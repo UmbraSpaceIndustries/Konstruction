@@ -61,7 +61,6 @@ namespace Konstruction
 
             PartUtilities.ConsumeResources(_cachedCostData);
 
-            // Transfer fuel from mother ship if enabled
             var persistenceLayer = _scenario.ServiceManager.GetService<KonstructionPersistance>();
             var config = persistenceLayer.GetSettings();
             if (config != null && config.enableFuelTransfer && _launchResourceInfo != null)
