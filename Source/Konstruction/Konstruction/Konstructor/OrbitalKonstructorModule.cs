@@ -61,6 +61,17 @@ namespace Konstruction
 
             PartUtilities.ConsumeResources(_cachedCostData);
 
+            var persistenceLayer = _scenario.ServiceManager.GetService<KonstructionPersistance>();
+            var config = persistenceLayer.GetSettings();
+            if (config != null && config.enableFuelTransfer && _launchResourceInfo != null)
+            {
+                if (_fuelTransferHandler == null)
+                {
+                    _fuelTransferHandler = new FuelTransferHandler();
+                }
+                _fuelTransferHandler.TransferResourcesToProtoParts(_cachedProtoVessel.protoPartSnapshots, _launchResourceInfo);
+            }
+
             var vesselOrbit = FlightGlobals.ActiveVessel.orbit;
             var now = Planetarium.GetUniversalTime();
             vesselOrbit.GetOrbitalStateVectorsAtUT(

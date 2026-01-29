@@ -174,7 +174,8 @@ namespace Konstruction
             {
                 massResourceName = "MaterialKits",
                 massMultiplier = 2,
-                costResourceName = "SpecializedParts"
+                costResourceName = "SpecializedParts",
+                enableFuelTransfer = false
             };
 
             foreach (var node in kNodes)
@@ -183,6 +184,7 @@ namespace Konstruction
                 finalSettings.massResourceName = settings.massResourceName;
                 finalSettings.massMultiplier = settings.massMultiplier;
                 finalSettings.costResourceName = settings.costResourceName;
+                finalSettings.enableFuelTransfer = GetValue(node, "enableFuelTransfer", finalSettings.enableFuelTransfer);
             }
             return finalSettings;
         }
@@ -278,6 +280,7 @@ namespace Konstruction
                 sNode.AddValue("massResourceName", _settings.massResourceName);
                 sNode.AddValue("massMultiplier", _settings.massMultiplier);
                 sNode.AddValue("costResourceName", _settings.costResourceName);
+                sNode.AddValue("enableFuelTransfer", _settings.enableFuelTransfer);
                 SettingsNode.AddNode(sNode);
             }
         }

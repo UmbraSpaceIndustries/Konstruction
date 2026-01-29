@@ -105,6 +105,7 @@
     <Compile Include="Fabrication\PartScrollbarData.cs" />
     <Compile Include="Konstructor\AbstractKonstructorModule.cs" />
     <Compile Include="Fabrication\FabricationGUI.cs" />
+    <Compile Include="Konstructor\FuelTransferHandler.cs" />
     <Compile Include="Fabrication\ModuleKonFabricator.cs" />
     <Compile Include="Konstructor\GroundKonstructorModule.cs" />
     <Compile Include="Konstructor\OrbitalKonstructorModule.cs" />

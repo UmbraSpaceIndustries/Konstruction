@@ -48,6 +48,17 @@ namespace Konstruction
             var construct = ShipConstruction.LoadShip(_selectedCraftFilePath);
             ShipConstruction.ShipConfig = constructBak;
 
+            var persistenceLayer = _scenario.ServiceManager.GetService<KonstructionPersistance>();
+            var config = persistenceLayer.GetSettings();
+            if (config != null && config.enableFuelTransfer && _launchResourceInfo != null)
+            {
+                if (_fuelTransferHandler == null)
+                {
+                    _fuelTransferHandler = new FuelTransferHandler();
+                }
+                _fuelTransferHandler.TransferResourcesToConstruct(construct, _launchResourceInfo);
+            }
+
             ShipConstruction.PutShipToGround(construct, transform);
             ShipConstruction.AssembleForLaunch(
                 construct,
