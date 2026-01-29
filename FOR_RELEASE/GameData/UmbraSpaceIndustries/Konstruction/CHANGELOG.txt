@@ -1,4 +1,14 @@
-1.4.1 - TBD
+112.1 - 2026.01.29
+------------------
+Added fuel transfer feature that allows transferring fuel and other resources from the mother ship to vessels being constructed. This makes it easier to build ships with fuel already loaded, so you don't have to manually refuel them after construction. The fuel transfer system has been refactored to use a more efficient resource aggregation method similar to how Extraplanetary Launchpads handles resources. Code cleanup and build path adjustments.
+
+Commit History:
+- c69aa86 Implement fuel transfer feature from mother ship during construction
+- efa374f Refactor fuel transfer logic to use EL-style resource aggregation
+- 28ff889 Remove redundant inline comments from fuel transfer code
+- c35ebb9 Rollback building path to previous developers'
+
+112.0 - 2021.09.19
 ------------------
 Fixed Akita Seat CTT Placement
 All KIS support has been deprecated in favor of the stock inventory system
