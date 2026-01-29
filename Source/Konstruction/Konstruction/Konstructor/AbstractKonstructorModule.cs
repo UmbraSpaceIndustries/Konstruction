@@ -35,7 +35,7 @@ namespace Konstruction
         
         // Fuel transfer support (decoupled from main logic)
         protected FuelTransferHandler _fuelTransferHandler;
-        protected List<FuelTransferHandler.PartResourceInfo> _launchResourceInfo;
+        protected FuelTransferHandler.ResourceSet _launchResourceInfo;
 
         public string AvailableAmountHeaderText { get; private set; }
         public string BuildShipButtonText { get; private set; }
