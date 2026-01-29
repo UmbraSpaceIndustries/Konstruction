@@ -10,97 +10,96 @@ namespace Konstruction
     /// <summary>
     /// Handles fuel transfer from mother ship to constructed vessel according to craft file settings.
     /// This class is decoupled from the main Konstructor logic to allow future UI integration.
+    /// Follows EL's approach: aggregates resources by type and transfers uniformly.
     /// </summary>
     public class FuelTransferHandler
     {
         /// <summary>
-        /// Resource information for a single part, extracted from craft file.
+        /// Resource information aggregated by resource type (like EL's BuildResourceSet).
+        /// Key: resource name, Value: total amount needed across all parts.
         /// </summary>
-        public class PartResourceInfo
+        public class ResourceSet
         {
-            public string partName;
             public Dictionary<string, double> resources = new Dictionary<string, double>();
+
+            public void Add(string resourceName, double amount)
+            {
+                if (resources.ContainsKey(resourceName))
+                {
+                    resources[resourceName] += amount;
+                }
+                else
+                {
+                    resources[resourceName] = amount;
+                }
+            }
+
+            public double GetAmount(string resourceName)
+            {
+                return resources.ContainsKey(resourceName) ? resources[resourceName] : 0.0;
+            }
         }
 
         private static readonly List<string> FREE_RESOURCES = new List<string> { "Ablator", "ElectricCharge" };
 
         /// <summary>
         /// Extracts resource information from craft file parts.
-        /// Stores all parts with their resource information (including parts without resources).
+        /// Aggregates resources by type across all parts (like EL's BuildCost.optional).
         /// Only stores resources that are not in FREE_RESOURCES list.
         /// </summary>
         /// <param name="construct">ShipConstruct loaded from craft file</param>
-        /// <returns>List of PartResourceInfo containing resource amounts per part, ordered by part index</returns>
-        public List<PartResourceInfo> ExtractCraftResources(ShipConstruct construct)
+        /// <returns>ResourceSet containing total resource amounts aggregated by type</returns>
+        public ResourceSet ExtractCraftResources(ShipConstruct construct)
         {
             if (construct == null || construct.parts == null)
             {
                 return null;
             }
 
-            var resourceInfo = new List<PartResourceInfo>();
+            var resourceSet = new ResourceSet();
 
+            // Aggregate resources by type across all parts (EL's approach)
             foreach (var part in construct.parts)
             {
-                var partInfo = new PartResourceInfo
-                {
-                    partName = part.partInfo.name
-                };
-
                 foreach (var resource in part.Resources)
                 {
                     // Only store non-free resources (i.e., fuel resources)
                     if (!FREE_RESOURCES.Contains(resource.resourceName))
                     {
-                        partInfo.resources[resource.resourceName] = resource.amount;
+                        resourceSet.Add(resource.resourceName, resource.amount);
                     }
                 }
-
-                // Add all parts, even if they don't have resources (for accurate part matching)
-                resourceInfo.Add(partInfo);
             }
 
-            return resourceInfo.Count > 0 ? resourceInfo : null;
+            return resourceSet.resources.Count > 0 ? resourceSet : null;
         }
 
         /// <summary>
         /// Transfers resources from mother ship to the constructed vessel parts.
-        /// Transfers are done per-part, matching by part name to ensure accuracy.
-        /// If mother ship doesn't have enough resources, transfers whatever is available.
+        /// Follows EL's approach: transfers resources by type uniformly, then distributes automatically.
         /// </summary>
         /// <param name="construct">ShipConstruct of the vessel being constructed</param>
-        /// <param name="launchResourceInfo">Resource information extracted from craft file</param>
-        public void TransferResourcesToConstruct(ShipConstruct construct, List<PartResourceInfo> launchResourceInfo)
+        /// <param name="launchResourceInfo">ResourceSet containing total resource amounts aggregated by type</param>
+        public void TransferResourcesToConstruct(ShipConstruct construct, ResourceSet launchResourceInfo)
         {
             if (construct == null || construct.parts == null || launchResourceInfo == null)
             {
                 return;
             }
 
-            // Create a dictionary for quick lookup by part name
-            var resourceInfoDict = launchResourceInfo.ToDictionary(r => r.partName, r => r);
-
-            // Match parts by name to ensure accuracy (handles cases where part order might differ)
-            foreach (var part in construct.parts)
+            // Transfer resources by type uniformly (EL's approach)
+            foreach (var resourceEntry in launchResourceInfo.resources)
             {
-                if (!resourceInfoDict.TryGetValue(part.partInfo.name, out var resourceInfo))
-                {
-                    continue;
-                }
+                var resourceName = resourceEntry.Key;
+                var desiredAmount = resourceEntry.Value;
 
-                foreach (var resourceEntry in resourceInfo.resources)
+                // Transfer total amount from mother ship
+                var transferredAmount = TransferResourceFromMotherShip(resourceName, desiredAmount);
+                
+                if (transferredAmount > ResourceUtilities.FLOAT_TOLERANCE)
                 {
-                    var resourceName = resourceEntry.Key;
-                    var desiredAmount = resourceEntry.Value;
-
-                    // Find the corresponding resource in the part
-                    var partResource = part.Resources.FirstOrDefault(r => r.resourceName == resourceName);
-                    if (partResource != null)
-                    {
-                        // Transfer resource from mother ship
-                        var transferredAmount = TransferResourceFromMotherShip(resourceName, desiredAmount);
-                        partResource.amount = transferredAmount;
-                    }
+                    // Distribute transferred resources across all parts that can hold this resource (EL's approach)
+                    DistributeResourceToParts(construct.parts, resourceName, transferredAmount);
                 }
             }
         }
@@ -108,40 +107,93 @@ namespace Konstruction
         /// <summary>
         /// Transfers resources from mother ship to ProtoPartSnapshot resources.
         /// Used for orbital construction where we work with ProtoPartSnapshot instead of Part.
-        /// Transfers are done per-part, matching by part name to ensure accuracy.
+        /// Follows EL's approach: transfers resources by type uniformly, then distributes automatically.
         /// </summary>
         /// <param name="protoPartSnapshots">List of ProtoPartSnapshot from the vessel being constructed</param>
-        /// <param name="launchResourceInfo">Resource information extracted from craft file</param>
-        public void TransferResourcesToProtoParts(List<ProtoPartSnapshot> protoPartSnapshots, List<PartResourceInfo> launchResourceInfo)
+        /// <param name="launchResourceInfo">ResourceSet containing total resource amounts aggregated by type</param>
+        public void TransferResourcesToProtoParts(List<ProtoPartSnapshot> protoPartSnapshots, ResourceSet launchResourceInfo)
         {
             if (protoPartSnapshots == null || launchResourceInfo == null)
             {
                 return;
             }
 
-            // Create a dictionary for quick lookup by part name
-            var resourceInfoDict = launchResourceInfo.ToDictionary(r => r.partName, r => r);
-
-            // Match parts by name to ensure accuracy (handles cases where part order might differ)
-            foreach (var snapshot in protoPartSnapshots)
+            // Transfer resources by type uniformly (EL's approach)
+            foreach (var resourceEntry in launchResourceInfo.resources)
             {
-                if (!resourceInfoDict.TryGetValue(snapshot.partName, out var resourceInfo))
+                var resourceName = resourceEntry.Key;
+                var desiredAmount = resourceEntry.Value;
+
+                // Transfer total amount from mother ship
+                var transferredAmount = TransferResourceFromMotherShip(resourceName, desiredAmount);
+                
+                if (transferredAmount > ResourceUtilities.FLOAT_TOLERANCE)
                 {
-                    continue;
+                    // Distribute transferred resources across all snapshots that can hold this resource (EL's approach)
+                    DistributeResourceToProtoParts(protoPartSnapshots, resourceName, transferredAmount);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Distributes a resource amount across all parts that can hold it (like EL's UnbalancedTransfer).
+        /// Uses first-come-first-served basis (EL's unbalanced transfer approach).
+        /// </summary>
+        /// <param name="parts">List of parts to distribute resources to</param>
+        /// <param name="resourceName">Name of the resource to distribute</param>
+        /// <param name="totalAmount">Total amount to distribute</param>
+        private void DistributeResourceToParts(List<Part> parts, string resourceName, double totalAmount)
+        {
+            double remaining = totalAmount;
+
+            foreach (var part in parts)
+            {
+                if (remaining <= ResourceUtilities.FLOAT_TOLERANCE)
+                {
+                    break;
                 }
 
-                foreach (var resourceEntry in resourceInfo.resources)
+                var partResource = part.Resources.FirstOrDefault(r => r.resourceName == resourceName);
+                if (partResource != null)
                 {
-                    var resourceName = resourceEntry.Key;
-                    var desiredAmount = resourceEntry.Value;
-
-                    // Find the corresponding resource in the snapshot
-                    var snapshotResource = snapshot.resources.FirstOrDefault(r => r.resourceName == resourceName);
-                    if (snapshotResource != null)
+                    double space = partResource.maxAmount - partResource.amount;
+                    double adjust = Math.Min(remaining, space);
+                    if (adjust > ResourceUtilities.FLOAT_TOLERANCE)
                     {
-                        // Transfer resource from mother ship
-                        var transferredAmount = TransferResourceFromMotherShip(resourceName, desiredAmount);
-                        snapshotResource.amount = transferredAmount;
+                        partResource.amount += adjust;
+                        remaining -= adjust;
+                    }
+                }
+            }
+        }
+
+        /// <summary>
+        /// Distributes a resource amount across all ProtoPartSnapshots that can hold it (like EL's UnbalancedTransfer).
+        /// Uses first-come-first-served basis (EL's unbalanced transfer approach).
+        /// </summary>
+        /// <param name="snapshots">List of ProtoPartSnapshots to distribute resources to</param>
+        /// <param name="resourceName">Name of the resource to distribute</param>
+        /// <param name="totalAmount">Total amount to distribute</param>
+        private void DistributeResourceToProtoParts(List<ProtoPartSnapshot> snapshots, string resourceName, double totalAmount)
+        {
+            double remaining = totalAmount;
+
+            foreach (var snapshot in snapshots)
+            {
+                if (remaining <= ResourceUtilities.FLOAT_TOLERANCE)
+                {
+                    break;
+                }
+
+                var snapshotResource = snapshot.resources.FirstOrDefault(r => r.resourceName == resourceName);
+                if (snapshotResource != null)
+                {
+                    double space = snapshotResource.maxAmount - snapshotResource.amount;
+                    double adjust = Math.Min(remaining, space);
+                    if (adjust > ResourceUtilities.FLOAT_TOLERANCE)
+                    {
+                        snapshotResource.amount += adjust;
+                        remaining -= adjust;
                     }
                 }
             }
