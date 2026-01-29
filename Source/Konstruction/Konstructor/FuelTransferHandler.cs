@@ -58,12 +58,10 @@ namespace Konstruction
 
             var resourceSet = new ResourceSet();
 
-            // Aggregate resources by type across all parts (EL's approach)
             foreach (var part in construct.parts)
             {
                 foreach (var resource in part.Resources)
                 {
-                    // Only store non-free resources (i.e., fuel resources)
                     if (!FREE_RESOURCES.Contains(resource.resourceName))
                     {
                         resourceSet.Add(resource.resourceName, resource.amount);
@@ -87,18 +85,15 @@ namespace Konstruction
                 return;
             }
 
-            // Transfer resources by type uniformly (EL's approach)
             foreach (var resourceEntry in launchResourceInfo.resources)
             {
                 var resourceName = resourceEntry.Key;
                 var desiredAmount = resourceEntry.Value;
 
-                // Transfer total amount from mother ship
                 var transferredAmount = TransferResourceFromMotherShip(resourceName, desiredAmount);
                 
                 if (transferredAmount > ResourceUtilities.FLOAT_TOLERANCE)
                 {
-                    // Distribute transferred resources across all parts that can hold this resource (EL's approach)
                     DistributeResourceToParts(construct.parts, resourceName, transferredAmount);
                 }
             }
@@ -118,18 +113,15 @@ namespace Konstruction
                 return;
             }
 
-            // Transfer resources by type uniformly (EL's approach)
             foreach (var resourceEntry in launchResourceInfo.resources)
             {
                 var resourceName = resourceEntry.Key;
                 var desiredAmount = resourceEntry.Value;
 
-                // Transfer total amount from mother ship
                 var transferredAmount = TransferResourceFromMotherShip(resourceName, desiredAmount);
                 
                 if (transferredAmount > ResourceUtilities.FLOAT_TOLERANCE)
                 {
-                    // Distribute transferred resources across all snapshots that can hold this resource (EL's approach)
                     DistributeResourceToProtoParts(protoPartSnapshots, resourceName, transferredAmount);
                 }
             }

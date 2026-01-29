@@ -33,7 +33,6 @@ namespace Konstruction
         protected string _unavailablePartsErrorText;
         protected KonstructorWindow _window;
         
-        // Fuel transfer support (decoupled from main logic)
         protected FuelTransferHandler _fuelTransferHandler;
         protected FuelTransferHandler.ResourceSet _launchResourceInfo;
 
@@ -90,12 +89,10 @@ namespace Konstruction
                 construct.GetShipMass(out _cachedDryMass, out _);
                 _cachedThumbnail = _thumbnailService.GetThumbnail(construct);
 
-                // Check if fuel transfer is enabled
                 var persistenceLayer = _scenario.ServiceManager.GetService<KonstructionPersistance>();
                 var config = persistenceLayer.GetSettings();
                 bool enableFuelTransfer = config != null && config.enableFuelTransfer;
 
-                // Extract resource information from craft file if fuel transfer is enabled
                 if (enableFuelTransfer)
                 {
                     if (_fuelTransferHandler == null)
@@ -141,8 +138,6 @@ namespace Konstruction
                     var partSnapshot = new ProtoPartSnapshot(part, protoVessel);
                     foreach (var resource in partSnapshot.resources)
                     {
-                        // Original behavior: only keep free resources (Ablator, ElectricCharge)
-                        // If fuel transfer is enabled, resources will be set during launch
                         if (!FREE_RESOURCES.Contains(resource.resourceName))
                         {
                             resource.amount = 0d;
