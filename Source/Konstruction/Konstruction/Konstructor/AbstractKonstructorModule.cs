@@ -12,6 +12,7 @@ namespace Konstruction
 {
     public abstract class AbstractKonstructorModule : PartModule, IKonstructor
     {
+        private static List<string> FREE_RESOURCES = new List<string> { "Ablator", "ElectricCharge" };
         protected List<CostData> _cachedCostData;
         protected float _cachedDryMass;
         protected float _cachedFundsCost;
@@ -31,6 +32,10 @@ namespace Konstruction
         protected ShipThumbnailService _thumbnailService;
         protected string _unavailablePartsErrorText;
         protected KonstructorWindow _window;
+        
+        // Fuel transfer support (decoupled from main logic)
+        protected FuelTransferHandler _fuelTransferHandler;
+        protected List<FuelTransferHandler.PartResourceInfo> _launchResourceInfo;
 
         public string AvailableAmountHeaderText { get; private set; }
         public string BuildShipButtonText { get; private set; }
@@ -85,6 +90,25 @@ namespace Konstruction
                 construct.GetShipMass(out _cachedDryMass, out _);
                 _cachedThumbnail = _thumbnailService.GetThumbnail(construct);
 
+                // Check if fuel transfer is enabled
+                var persistenceLayer = _scenario.ServiceManager.GetService<KonstructionPersistance>();
+                var config = persistenceLayer.GetSettings();
+                bool enableFuelTransfer = config != null && config.enableFuelTransfer;
+
+                // Extract resource information from craft file if fuel transfer is enabled
+                if (enableFuelTransfer)
+                {
+                    if (_fuelTransferHandler == null)
+                    {
+                        _fuelTransferHandler = new FuelTransferHandler();
+                    }
+                    _launchResourceInfo = _fuelTransferHandler.ExtractCraftResources(construct);
+                }
+                else
+                {
+                    _launchResourceInfo = null;
+                }
+
                 // Create an emtpy Vessel and copy the parts from the loaded .craft file
                 vessel = new GameObject().AddComponent<Vessel>();
                 vessel.parts = construct.parts;
@@ -117,7 +141,9 @@ namespace Konstruction
                     var partSnapshot = new ProtoPartSnapshot(part, protoVessel);
                     foreach (var resource in partSnapshot.resources)
                     {
-                        if (resource.resourceName != "ElectricCharge")
+                        // Original behavior: only keep free resources (Ablator, ElectricCharge)
+                        // If fuel transfer is enabled, resources will be set during launch
+                        if (!FREE_RESOURCES.Contains(resource.resourceName))
                         {
                             resource.amount = 0d;
                         }
@@ -157,6 +183,7 @@ namespace Konstruction
             return protoVessel;
         }
 
+        #region Localization
         protected virtual void GetLocalizedPropertyValues()
         {
             if (Localizer.TryGetStringByTag(
@@ -280,6 +307,7 @@ namespace Konstruction
                 _unavailablePartsErrorText = unavailablePartsErrorText;
             }
         }
+        #endregion
 
         protected List<KonstructorResourceMetadata> GetResourceCosts()
         {
